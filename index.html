@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoLife — حاسبة العمر وقصة يوم الميلاد</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b33;
+      --card-2: #192444;
+      --text: #f3f6ff;
+      --muted: #9fb0d9;
+      --accent: #6c8cff;
+      --accent-2: #2dd4bf;
+      --border: rgba(255, 255, 255, 0.12);
+      --danger: #fb7185;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2a57, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.4px;
+      color: var(--accent-2);
+    }
+
+    .lang-switch {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      transition: 0.2s ease;
+    }
+
+    button:hover { transform: translateY(-1px); border-color: var(--accent); }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #07101d;
+      border: none;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.25s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 { margin: 0 0 10px; font-size: 1.8rem; }
+    p.lead { margin: 0 0 24px; color: var(--muted); line-height: 1.7; }
+
+    .lang-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .lang-card {
+      padding: 20px;
+      border-radius: 18px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .lang-card .flag { font-size: 2rem; margin-bottom: 8px; }
+    .lang-card .title { font-size: 1.15rem; font-weight: 700; }
+
+    .inputs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .error {
+      color: var(--danger);
+      min-height: 22px;
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .stat {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat .val { font-size: 1.65rem; font-weight: 800; color: var(--accent-2); }
+    .stat .lbl { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+
+    .box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-top: 14px;
+    }
+
+    .box h3 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+    ul { margin: 0; padding-inline-start: 20px; line-height: 1.8; }
+
+    @media (max-width: 560px) {
+      .lang-cards, .inputs, .stats { grid-template-columns: 1fr; }
+      .app { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">ChronoLife</div>
+      <div class="lang-switch">
+        <button type="button" onclick="setLang('ar')">العربية</button>
+        <button type="button" onclick="setLang('en')">English</button>
+      </div>
+    </div>
+
+    <!-- Screen 1: Language Selection -->
+    <section id="screen-lang" class="screen active">
+      <h1 id="t-welcome-title">أهلاً بك في ChronoLife</h1>
+      <p id="t-welcome-sub" class="lead">اختر لغتك للبدء بحساب عمرك بالثانية، معرفة برجك، واستكشاف أحداث يوم ميلادك.</p>
+      <div class="lang-cards">
+        <button type="button" class="lang-card" onclick="chooseLang('ar')">
+          <div class="flag">🌐</div>
+          <div class="title">العربية</div>
+        </button>
+        <button type="button" class="lang-card" onclick="chooseLang('en')">
+          <div class="flag">🌐</div>
+          <div class="title">English</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Screen 2: Birth Date Input -->
+    <section id="screen-dob" class="screen">
+      <h1 id="t-dob-title">أدخل تاريخ ميلادك</h1>
+      <p id="t-dob-sub" class="lead">اكتب اليوم والشهر والسنة بدقة لحساب عمرك الحالي.</p>
+      <div class="inputs">
+        <div>
+          <label id="t-day-lbl" for="day">اليوم</label>
+          <input id="day" type="number" min="1" max="31" placeholder="15" />
+        </div>
+        <div>
+          <label id="t-month-lbl" for="month">الشهر</label>
+          <input id="month" type="number" min="1" max="12" placeholder="8" />
+        </div>
+        <div>
+          <label id="t-year-lbl" for="year">السنة</label>
+          <input id="year" type="number" min="1900" max="2026" placeholder="2000" />
+        </div>
+      </div>
+      <div id="error-msg" class="error"></div>
+      <div class="actions">
+        <button type="button" class="primary" id="t-calc-btn" onclick="calculateAge()">احسب العمر</button>
+        <button type="button" id="t-back-lang-btn" onclick="showScreen('screen-lang')">تغيير اللغة</button>
+      </div>
+    </section>
+
+    <!-- Screen 3: Results -->
+    <section id="screen-result" class="screen">
+      <h1 id="t-res-title">عمرك الآن</h1>
+      <p id="t-dob-summary" class="lead"></p>
+
+      <div class="stats">
+        <div class="stat"><div id="v-years" class="val">0</div><div id="l-years" class="lbl">سنوات</div></div>
+        <div class="stat"><div id="v-days" class="val">0</div><div id="l-days" class="lbl">أيام</div></div>
+        <div class="stat"><div id="v-hours" class="val">0</div><div id="l-hours" class="lbl">ساعات</div></div>
+        <div class="stat"><div id="v-mins" class="val">0</div><div id="l-mins" class="lbl">دقائق</div></div>
+        <div class="stat"><div id="v-secs" class="val">0</div><div id="l-secs" class="lbl">ثوانٍ</div></div>
+        <div class="stat"><div id="v-zodiac" class="val">-</div><div id="l-zodiac" class="lbl">البرج</div></div>
+      </div>
+
+      <div class="box">
+        <h3 id="t-events-title">أحداث تاريخية في مثل هذا اليوم</h3>
+        <ul id="events-list"></ul>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="primary" id="t-edit-btn" onclick="showScreen('screen-dob')">تعديل المواليد</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const i18n = {
+      ar: {
+        dir: 'rtl',
+        welcomeTitle: 'أهلاً بك في ChronoLife',
+        welcomeSub: 'اختر لغتك للبدء بحساب عمرك بالثانية، معرفة برجك، واستكشاف أحداث يوم ميلادك.',
+        dobTitle: 'أدخل تاريخ ميلادك',
+        dobSub: 'اكتب اليوم والشهر والسنة بدقة لحساب عمرك الحالي.',
+        day: 'اليوم', month: 'الشهر', year: 'السنة',
+        calc: 'احسب العمر', backLang: 'تغيير اللغة',
+        resTitle: 'عمرك الآن',
+        years: 'سنوات', days: 'أيام', hours: 'ساعات', mins: 'دقائق', secs: 'ثوانٍ', zodiac: 'البرج',
+        eventsTitle: 'أحداث تاريخية في مثل هذا اليوم',
+        edit: 'تعديل المواليد',
+        errDate: 'يرجى إدخال تاريخ ميلاد صحيح ولا يتجاوز اليوم الحالي.',
+        dobSummary: (d, m, y) => `تاريخ ميلادك: ${d}/${m}/${y}`,
+        fallbackEvents: [
+          'تم تسجيل محطات علمية وثقافية متنوعة في هذا اليوم عبر التاريخ.',
+          'يتزامن يوم ميلادك مع مناسبات سنوية معروفة في عدة دول.'
+        ],
+        zodiacs: [
+          ['الجدي', 19], ['الدلو', 18], ['الحوت', 20], ['الحمل', 19],
+          ['الثور', 20], ['الجوزاء', 20], ['السرطان', 22], ['الأسد', 22],
+          ['العذراء', 22], ['الميزان', 22], ['العقرب', 21], ['القوس', 21]
+        ]
+      },
+      en: {
+        dir: 'ltr',
+        welcomeTitle: 'Welcome to ChronoLife',
+        welcomeSub: 'Choose your language to calculate your live age, zodiac sign, and on-this-day events.',
+        dobTitle: 'Enter your birth date',
+        dobSub: 'Enter your birth day, month, and year.',
+        day: 'Day', month: 'Month', year: 'Year',
+        calc: 'Calculate Age', backLang: 'Change Language',
+        resTitle: 'Your Age Right Now',
+        years: 'Years', days: 'Days', hours: 'Hours', mins: 'Minutes', secs: 'Seconds', zodiac: 'Zodiac',
+        eventsTitle: 'Historical Events on This Day',
+        edit: 'Change Birth Date',
+        errDate: 'Please enter a valid birth date not in the future.',
+        dobSummary: (d, m, y) => `Birth date: ${m}/${d}/${y}`,
+        fallbackEvents: [
+          'Various scientific and cultural milestones have been recorded on this date.',
+          'Your birthday aligns with notable annual observances around the world.'
+        ],
+        zodiacs: [
+          ['Capricorn', 19], ['Aquarius', 18], ['Pisces', 20], ['Aries', 19],
+          ['Taurus', 20], ['Gemini', 20], ['Cancer', 22], ['Leo', 22],
+          ['Virgo', 22], ['Libra', 22], ['Scorpio', 21], ['Sagittarius', 21]
+        ]
+      }
+    };
+
+    let currentLang = 'ar';
+    let birthDate = null;
+    let timer = null;
+
+    function setLang(lang) {
+      currentLang = lang;
+      const t = i18n[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = t.dir;
+
+      document.getElementById('t-welcome-title').textContent = t.welcomeTitle;
+      document.getElementById('t-welcome-sub').textContent = t.welcomeSub;
+      document.getElementById('t-dob-title').textContent = t.dobTitle;
+      document.getElementById('t-dob-sub').textContent = t.dobSub;
+      document.getElementById('t-day-lbl').textContent = t.day;
+      document.getElementById('t-month-lbl').textContent = t.month;
+      document.getElementById('t-year-lbl').textContent = t.year;
+      document.getElementById('t-calc-btn').textContent = t.calc;
+      document.getElementById('t-back-lang-btn').textContent = t.backLang;
+      document.getElementById('t-res-title').textContent = t.resTitle;
+      document.getElementById('l-years').textContent = t.years;
+      document.getElementById('l-days').textContent = t.days;
+      document.getElementById('l-hours').textContent = t.hours;
+      document.getElementById('l-mins').textContent = t.mins;
+      document.getElementById('l-secs').textContent = t.secs;
+      document.getElementById('l-zodiac').textContent = t.zodiac;
+      document.getElementById('t-events-title').textContent = t.eventsTitle;
+      document.getElementById('t-edit-btn').textContent = t.edit;
+
+      if (birthDate) {
+        updateLiveStats();
+        loadEvents(birthDate.getMonth() + 1, birthDate.getDate());
+      }
+    }
+
+    function chooseLang(lang) {
+      setLang(lang);
+      showScreen('screen-dob');
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function getZodiac(month, day) {
+      const z = i18n[currentLang].zodiacs;
+      const cap = z[month - 1][1];
+      if (month === 1) return day <= cap ? z[0][0] : z[1][0];
+      if (month === 2) return day <= cap ? z[1][0] : z[2][0];
+      if (month === 3) return day <= cap ? z[2][0] : z[3][0];
+      if (month === 4) return day <= cap ? z[3][0] : z[4][0];
+      if (month === 5) return day <= cap ? z[4][0] : z[5][0];
+      if (month === 6) return day <= cap ? z[5][0] : z[6][0];
+      if (month === 7) return day <= cap ? z[6][0] : z[7][0];
+      if (month === 8) return day <= cap ? z[7][0] : z[8][0];
+      if (month === 9) return day <= cap ? z[8][0] : z[9][0];
+      if (month === 10) return day <= cap ? z[9][0] : z[10][0];
+      if (month === 11) return day <= cap ? z[10][0] : z[11][0];
+      return day <= cap ? z[11][0] : z[0][0];
+    }
+
+    function calculateAge() {
+      const d = Number(document.getElementById('day').value);
+      const m = Number(document.getElementById('month').value);
+      const y = Number(document.getElementById('year').value);
+      const errEl = document.getElementById('error-msg');
+
+      const candidate = new Date(y, m - 1, d);
+      const now = new Date();
+      const valid =
+        Number.isInteger(d) && Number.isInteger(m) && Number.isInteger(y) &&
+        candidate.getFullYear() === y &&
+        candidate.getMonth() === m - 1 &&
+        candidate.getDate() === d &&
+        candidate <= now &&
+        y >= 1900;
+
+      if (!valid) {
+        errEl.textContent = i18n[currentLang].errDate;
+        return;
+      }
+
+      errEl.textContent = '';
+      birthDate = candidate;
+      showScreen('screen-result');
+      updateLiveStats();
+      loadEvents(m, d);
+
+      clearInterval(timer);
+      timer = setInterval(updateLiveStats, 1000);
+    }
+
+    function updateLiveStats() {
+      if (!birthDate) return;
+      const now = new Date();
+      const diffMs = Math.max(0, now - birthDate);
+      const totalSecs = Math.floor(diffMs / 1000);
+      const totalMins = Math.floor(totalSecs / 60);
+      const totalHours = Math.floor(totalMins / 60);
+      const totalDays = Math.floor(totalHours / 24);
+
+      let years = now.getFullYear() - birthDate.getFullYear();
+      const hadBirthday =
+        now.getMonth() > birthDate.getMonth() ||
+        (now.getMonth() === birthDate.getMonth() && now.getDate() >= birthDate.getDate());
+      if (!hadBirthday) years--;
+
+      document.getElementById('t-dob-summary').textContent =
+        i18n[currentLang].dobSummary(birthDate.getDate(), birthDate.getMonth() + 1, birthDate.getFullYear());
+
+      document.getElementById('v-years').textContent = Math.max(0, years).toLocaleString();
+      document.getElementById('v-days').textContent = totalDays.toLocaleString();
+      document.getElementById('v-hours').textContent = totalHours.toLocaleString();
+      document.getElementById('v-mins').textContent = totalMins.toLocaleString();
+      document.getElementById('v-secs').textContent = totalSecs.toLocaleString();
+      document.getElementById('v-zodiac').textContent = getZodiac(birthDate.getMonth() + 1, birthDate.getDate());
+    }
+
+    async function loadEvents(month, day) {
+      const list = document.getElementById('events-list');
+      list.innerHTML = '<li>...</li>';
+      const langCode = currentLang === 'ar' ? 'ar' : 'en';
+      const url = `https://${langCode}.wikipedia.org/api/rest_v1/feed/onthisday/events/${month}/${day}`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('network');
+        const data = await res.json();
+        const events = (data.events || []).slice(0, 4);
+        if (!events.length) throw new Error('empty');
+        list.innerHTML = events.map(e => `<li><strong>${e.year}:</strong> ${e.text}</li>`).join('');
+      } catch {
+        list.innerHTML = i18n[currentLang].fallbackEvents.map(txt => `<li>${txt}</li>`).join('');
+      }
+    }
+  </script>
+</body>
+</html>
